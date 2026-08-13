@@ -1,0 +1,9 @@
+DOC 1 the quick brown fox jumps over the lazy dog
+DOC 2 the fox is quick and the dog is lazy
+DOC 3 a slow turtle never met the fox
+PROX 2 quick fox
+PROX 1 quick fox
+PROX 5 quick fox
+PROX 3 quick dog
+PROX 1 brown lazy
+PROX 2 cat dog

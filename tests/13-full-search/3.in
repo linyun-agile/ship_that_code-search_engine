@@ -1,0 +1,4 @@
+DOC 1 | alpha beta | gamma delta epsilon
+DOC 2 | gamma | alpha beta
+QUERY alpha
+QUERY +alpha -delta

@@ -1,0 +1,7 @@
+DOC 1 machine learning algorithms
+DOC 2 deep learning neural networks
+DOC 3 cooking recipes vegetables
+DOC 4 deep machine intelligence
+QUERY learning
+FEEDBACK relevant=1,2 nonrelevant=3
+TERMS

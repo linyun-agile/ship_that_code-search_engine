@@ -1,0 +1,8 @@
+DOC 1 the quick brown fox jumps over the lazy dog
+DOC 2 a quick brown dog runs
+DOC 3 fox and brown squirrel
+PHRASE "quick brown"
+PHRASE "quick brown fox"
+PHRASE "lazy dog"
+PHRASE "brown fox jumps"
+PHRASE "missing phrase"

@@ -1,0 +1,5 @@
+DOC 1 a b c d e f g h
+PROX 1 a b
+PROX 1 a c
+PROX 2 a c
+PROX 7 a h

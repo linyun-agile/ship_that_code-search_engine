@@ -1,0 +1,5 @@
+DOC 1 alpha beta gamma delta
+DOC 2 gamma delta alpha beta
+PHRASE "alpha beta"
+PHRASE "beta gamma"
+PHRASE "delta alpha"

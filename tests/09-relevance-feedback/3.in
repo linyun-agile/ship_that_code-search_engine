@@ -1,0 +1,5 @@
+DOC 1 python programming language
+DOC 2 python snake reptile
+DOC 3 java programming language
+QUERY python
+FEEDBACK relevant=1 nonrelevant=2

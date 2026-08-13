@@ -1,0 +1,5 @@
+DOC 1 | Hello World | greetings to all
+DOC 2 | Goodbye | farewell friends
+QUERY hello
+QUERY +hello -goodbye
+STATS

@@ -1,0 +1,8 @@
+DOC 1 The cat sat on the mat
+DOC 2 The dog lay on the rug
+DOC 3 cat and dog ran fast
+QUERY cat AND dog
+QUERY cat OR dog
+QUERY cat AND NOT dog
+QUERY (cat OR fast) AND dog
+QUERY missing

@@ -1,0 +1,7 @@
+DOC 1 alpha beta
+DOC 2 beta gamma
+DOC 3 gamma alpha
+QUERY alpha AND beta
+QUERY alpha OR gamma
+QUERY alpha AND NOT beta
+QUERY NOT alpha

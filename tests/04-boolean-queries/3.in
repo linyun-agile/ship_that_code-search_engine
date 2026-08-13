@@ -1,0 +1,5 @@
+DOC 1 a b c
+DOC 2 a b
+DOC 3 c
+QUERY (a OR c) AND b
+QUERY a AND b AND c

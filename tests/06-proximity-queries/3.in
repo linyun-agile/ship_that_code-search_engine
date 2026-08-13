@@ -1,0 +1,5 @@
+DOC 1 apple banana cherry
+DOC 2 banana apple cherry
+DOC 3 cherry apple banana
+PROX 1 apple banana
+PROX 2 apple cherry

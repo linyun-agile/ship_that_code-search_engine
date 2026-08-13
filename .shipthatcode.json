@@ -1,0 +1,62 @@
+{
+  "course": "build-search-engine",
+  "language": "c",
+  "language_id": 50,
+  "entrypoint": "main.c",
+  "version": 1,
+  "content_hash": "71b46707818314ae",
+  "lessons": [
+    {
+      "slug": "tokenize",
+      "tests_hash": "f96013c4ba86"
+    },
+    {
+      "slug": "porter-stemmer",
+      "tests_hash": "281c73236bf2"
+    },
+    {
+      "slug": "inverted-index",
+      "tests_hash": "602f16585b83"
+    },
+    {
+      "slug": "boolean-queries",
+      "tests_hash": "727333ac30cd"
+    },
+    {
+      "slug": "phrase-queries",
+      "tests_hash": "7d48ffc3009b"
+    },
+    {
+      "slug": "proximity-queries",
+      "tests_hash": "49c9d8f9995a"
+    },
+    {
+      "slug": "tf-idf",
+      "tests_hash": "fa5afe4a4713"
+    },
+    {
+      "slug": "bm25",
+      "tests_hash": "22d974178008"
+    },
+    {
+      "slug": "relevance-feedback",
+      "tests_hash": "d59209b0966c"
+    },
+    {
+      "slug": "field-boost",
+      "tests_hash": "e3cf922fd51d"
+    },
+    {
+      "slug": "compression",
+      "tests_hash": "994a973cb6d4"
+    },
+    {
+      "slug": "spell-correct",
+      "tests_hash": "fb0821a1a30d"
+    },
+    {
+      "slug": "full-search",
+      "tests_hash": "ba9991aabb62"
+    }
+  ]
+}

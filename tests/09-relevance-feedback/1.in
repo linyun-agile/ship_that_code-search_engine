@@ -1,0 +1,7 @@
+DOC 1 quick brown fox jumps over lazy dog
+DOC 2 quick brown rabbit runs fast
+DOC 3 lazy turtle slowly walks
+DOC 4 fast rabbit jumps brown bush
+QUERY quick brown
+FEEDBACK relevant=2 nonrelevant=1
+TERMS

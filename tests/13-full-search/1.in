@@ -1,0 +1,8 @@
+DOC 1 | Quick Cat | the cat sat on a mat
+DOC 2 | Mat Talk | the cat had a quick run on the mat
+DOC 3 | Slow Bear | a slow bear walks
+QUERY quick cat
+QUERY +cat -slow
+QUERY quik cat
+QUERY zebra
+STATS

@@ -1,0 +1,6 @@
+DOC 1 apple
+DOC 2 apple
+DOC 3 banana
+SEARCH apple
+SEARCH aple
+SEARCH banan
