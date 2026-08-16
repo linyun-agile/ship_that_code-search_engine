@@ -1,280 +1,156 @@
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <ctype.h>
 
+#define MAX_WORDS 1024
+#define MAX_DOCUMENTS_PER_WORD 10
 
-/* In Porter notation, y is a vowel only when preceded by a consonant. */
-int is_vowel(char *s, int i) {
-    char c = s[i];
+char *words[MAX_WORDS];
+int word_count = 0;
+int word_index[MAX_WORDS][MAX_DOCUMENTS_PER_WORD];
+int word_index_count[MAX_WORDS];
 
-    if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') {
-        return 1;
-    }
-    if (c == 'y' && i > 0) {
-        return !is_vowel(s, i - 1);
-    }
-    return 0;
-}
+char* stopwords[] = {"a", "an", "the", "and", "or", "but", "is", "are", "was", "were", "in", "on", "at", "to", "of"};
 
-/* Count VC pairs in the word's [C](VC)^m[V] shape. */
-int m(char *stem) {
-    int count = 0;
-    int in_vowel_run = 0;
+int is_stopword(char* s){
+    int num_stopwords = sizeof(stopwords) / sizeof(stopwords[0]);
 
-    for (int i = 0; stem[i] != '\0'; i++) {
-        if (is_vowel(stem, i)) {
-            in_vowel_run = 1;
-        } else if (in_vowel_run) {
-            count++;
-            in_vowel_run = 0;
+    for (int i = 0; i < num_stopwords; i++) {
+        if (strcmp(s, stopwords[i]) == 0) {
+            return 1; // It's a stopword
         }
     }
-    return count;
+    return 0; // Not a stopword
 }
 
-int contains_vowel(char *stem) {
-    for (int i = 0; stem[i] != '\0'; i++) {
-        if (is_vowel(stem, i)) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int ends_double_consonant(char *stem) {
-    size_t length = strlen(stem);
-
-    return length >= 2 &&
-           stem[length - 1] == stem[length - 2] &&
-           !is_vowel(stem, (int)length - 1);
-}
-
-int ends_cvc(char *stem) {
-    size_t length = strlen(stem);
-    char final;
-
-    if (length < 3) {
-        return 0;
-    }
-    final = stem[length - 1];
-    return !is_vowel(stem, (int)length - 3) &&
-           is_vowel(stem, (int)length - 2) &&
-           !is_vowel(stem, (int)length - 1) &&
-           final != 'w' && final != 'x' && final != 'y';
-}
-
-
-typedef struct {
-    const char *suffix;
-    const char *replacement;
-} SuffixRule;
-
-static int ends_with(const char *word, const char *suffix) {
-    size_t word_length = strlen(word);
-    size_t suffix_length = strlen(suffix);
-
-    return word_length >= suffix_length &&
-           strcmp(word + word_length - suffix_length, suffix) == 0;
-}
-
-/* Remove suffix, leaving the candidate stem in word. */
-static int remove_suffix(char *word, const char *suffix) {
-    size_t word_length;
-    size_t suffix_length;
-
-    if (!ends_with(word, suffix)) {
-        return 0;
-    }
-    word_length = strlen(word);
-    suffix_length = strlen(suffix);
-    word[word_length - suffix_length] = '\0';
-    return 1;
-}
-
-static void append_text(char *word, const char *text) {
-    strcat(word, text);
-}
-
-/* Apply only the first matching rule, and only when its stem passes the gate. */
-static void apply_rules(char *word, const SuffixRule *rules, size_t rule_count,
-                        int minimum_measure) {
-    for (size_t i = 0; i < rule_count; i++) {
-        size_t word_length = strlen(word);
-        size_t suffix_length = strlen(rules[i].suffix);
-
-        if (!ends_with(word, rules[i].suffix)) {
-            continue;
-        }
-
-        word[word_length - suffix_length] = '\0';
-        if (m(word) >= minimum_measure) {
-            append_text(word, rules[i].replacement);
-        } else {
-            append_text(word, rules[i].suffix);
-        }
-        return;
+void to_lowercase(char *s) {
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        s[i] = (char)tolower((unsigned char)s[i]);
     }
 }
 
-static void step_1a(char *word) {
-    if (remove_suffix(word, "sses")) {
-        append_text(word, "ss");
-    } else if (remove_suffix(word, "ies")) {
-        append_text(word, "i");
-    } else if (ends_with(word, "ss")) {
-        /* ss -> ss */
-    } else {
-        remove_suffix(word, "s");
-    }
-}
+void strip_line(char *s){
+    size_t n = strlen(s);
+    for (size_t i = 0; i < n; i++) {
+        unsigned char character = (unsigned char)s[i];
 
-static void step_1b(char *word) {
-    size_t length = strlen(word);
-    int removed_verb_ending = 0;
-
-    if (ends_with(word, "eed")) {
-        word[length - 3] = '\0';
-        if (m(word) > 0) {
-            append_text(word, "ee");
-        } else {
-            append_text(word, "eed");
-        }
-        return;
-    }
-
-    if (ends_with(word, "ed")) {
-        word[length - 2] = '\0';
-        if (contains_vowel(word)) {
-            removed_verb_ending = 1;
-        } else {
-            append_text(word, "ed");
-        }
-    } else if (ends_with(word, "ing")) {
-        word[length - 3] = '\0';
-        if (contains_vowel(word)) {
-            removed_verb_ending = 1;
-        } else {
-            append_text(word, "ing");
-        }
-    }
-
-    if (!removed_verb_ending) {
-        return;
-    }
-
-    if (ends_with(word, "at") || ends_with(word, "bl") ||
-        ends_with(word, "iz")) {
-        append_text(word, "e");
-    } else if (ends_double_consonant(word)) {
-        length = strlen(word);
-        if (word[length - 1] != 'l' && word[length - 1] != 's' &&
-            word[length - 1] != 'z') {
-            word[length - 1] = '\0';
-        }
-    } else if (m(word) == 1 && ends_cvc(word)) {
-        append_text(word, "e");
-    }
-}
-
-static void step_1c(char *word) {
-    size_t length = strlen(word);
-
-    if (length > 0 && word[length - 1] == 'y') {
-        word[length - 1] = '\0';
-        if (contains_vowel(word)) {
-            append_text(word, "i");
-        } else {
-            append_text(word, "y");
+        if (!isalpha(character) && !isdigit(character)) {
+            s[i] = ' ';
         }
     }
 }
 
-static void step_2(char *word) {
-    static const SuffixRule rules[] = {
-        {"ational", "ate"}, {"tional", "tion"}, {"enci", "ence"},
-        {"anci", "ance"},   {"izer", "ize"},    {"bli", "ble"},
-        {"alli", "al"},     {"entli", "ent"},   {"eli", "e"},
-        {"ousli", "ous"},   {"ization", "ize"}, {"ation", "ate"},
-        {"ator", "ate"},    {"alism", "al"},    {"iveness", "ive"},
-        {"fulness", "ful"}, {"ousness", "ous"}, {"aliti", "al"},
-        {"iviti", "ive"},   {"biliti", "ble"},  {"logi", "log"}
-    };
 
-    apply_rules(word, rules, sizeof(rules) / sizeof(rules[0]), 1);
-}
+static char *copy_string(const char *source) {
+    size_t size = strlen(source) + 1;
+    char *copy = malloc(size);
 
-static void step_3(char *word) {
-    static const SuffixRule rules[] = {
-        {"icate", "ic"}, {"ative", ""}, {"alize", "al"},
-        {"iciti", "ic"}, {"ical", "ic"}, {"ful", ""}, {"ness", ""}
-    };
-
-    apply_rules(word, rules, sizeof(rules) / sizeof(rules[0]), 1);
-}
-
-static void step_4(char *word) {
-    static const SuffixRule rules[] = {
-        {"al", ""},  {"ance", ""}, {"ence", ""}, {"er", ""},
-        {"ic", ""},  {"able", ""}, {"ible", ""}, {"ant", ""},
-        {"ement", ""}, {"ment", ""}, {"ent", ""}, {"ou", ""},
-        {"ism", ""}, {"ate", ""},  {"iti", ""},  {"ous", ""},
-        {"ive", ""}, {"ize", ""}
-    };
-    size_t length = strlen(word);
-
-    /* ion is special: the stem must also end in s or t. */
-    if (ends_with(word, "ion")) {
-        word[length - 3] = '\0';
-        length = strlen(word);
-        if (m(word) > 1 && length > 0 &&
-            (word[length - 1] == 's' || word[length - 1] == 't')) {
-            return;
-        }
-        append_text(word, "ion");
-        return;
+    if (copy != NULL) {
+        memcpy(copy, source, size);
     }
-
-    apply_rules(word, rules, sizeof(rules) / sizeof(rules[0]), 2);
+    return copy;
 }
 
-static void step_5(char *word) {
-    size_t length = strlen(word);
 
-    if (length > 0 && word[length - 1] == 'e') {
-        word[length - 1] = '\0';
-        if (!(m(word) > 1 || (m(word) == 1 && !ends_cvc(word)))) {
-            append_text(word, "e");
-        }
-    }
+static int compare_word_indexes(const void *a, const void *b) {
+    int index_a = *(const int *)a;
+    int index_b = *(const int *)b;
 
-    length = strlen(word);
-    if (length >= 2 && word[length - 1] == 'l' &&
-        word[length - 2] == 'l' && m(word) > 1) {
-        word[length - 1] = '\0';
-    }
+    return strcmp(words[index_a], words[index_b]);
 }
-
-static void porter_stem(char *word) {
-    step_1a(word);
-    step_1b(word);
-    step_1c(word);
-    step_2(word);
-    step_3(word);
-    step_4(word);
-    step_5(word);
-}
-
 int main(void) {
     char line[4096];
-
     while (fgets(line, sizeof(line), stdin)) {
-        size_t length = strlen(line);
-
-        while (length > 0 &&
-               (line[length - 1] == '\n' || line[length - 1] == '\r')) {
-            line[--length] = '\0';
+        size_t n = strlen(line);
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
+            line[--n] = '\0';
         }
-        porter_stem(line);
-        printf("%s\n", line);
+        strip_line(line);
+
+        if (strncmp(line, "DOC ", 4) == 0) {
+            char *cursor = line + 4;
+            char *white_space = strchr(cursor, ' ');
+
+            if (white_space != NULL) {
+                *white_space = 0;
+                int doc_id = atoi(cursor);
+                cursor = white_space + 1;
+                char *token = strtok(cursor, " ");
+
+                while (token != NULL) {
+                    to_lowercase(token);
+                    if (is_stopword(token)) {
+                        token = strtok(NULL, " ");
+                        continue;
+                    }
+                    int found = 0;
+
+                    for (int i = 0; i < word_count; i++) {
+                        if (strcmp(words[i], token) == 0) {
+                            if (word_index_count[i] < MAX_DOCUMENTS_PER_WORD) {
+                                word_index[i][word_index_count[i]++] = doc_id;
+                            }
+                            found = 1;
+                            break;
+                        }
+                    }
+
+                    if (!found && word_count < MAX_WORDS) {
+                        words[word_count] = copy_string(token);
+                        if (words[word_count] == NULL) {
+                            fprintf(stderr, "Could not allocate memory for word\n");
+                            break;
+                        }
+                        word_index[word_count][0] = doc_id;
+                        word_index_count[word_count] = 1;
+                        word_count++;
+                    }
+                    token = strtok(NULL, " ");
+                }
+            }
+            printf("OK\n");
+        } else if (strcmp(line, "INDEX") == 0) {
+            int order[MAX_WORDS];
+            for(int i = 0; i < word_count; i++) {
+                order[i] = i;
+            }
+            qsort(order, word_count, sizeof(order[0]), compare_word_indexes);
+            for (int i = 0; i < word_count; i++) {
+                int out_start = 1;
+                printf("%s: ", words[order[i]]);
+                for (int j = 0; j < word_index_count[order[i]]; j++) {
+                    if(!out_start) printf(",");
+                    if(out_start) out_start = 0;
+                    printf("%d", word_index[order[i]][j]);
+                }
+                printf("\n");
+            }
+        } else if (strncmp(line, "POSTING ", 8) == 0) {
+            char *query = line + 8;
+            int found = 0;
+
+            for (int i = 0; i < word_count; i++) {
+                if (strcmp(words[i], query) == 0) {
+                    found = 1;
+                    for (int j = 0; j < word_index_count[i]; j++) {
+                        if (j > 0) {
+                            printf(",");
+                        }
+                        printf("%d", word_index[i][j]);
+                    }
+                    break;
+                }
+            }
+            if(found) {printf("\n");}
+            if (!found) {
+                printf("EMPTY\n");
+            }
+        }
+    }
+
+    for (int i = 0; i < word_count; i++) {
+        free(words[i]);
     }
     return 0;
 }
