@@ -1,156 +1,158 @@
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
 #include <ctype.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-#define MAX_WORDS 1024
-#define MAX_DOCUMENTS_PER_WORD 10
+#define MAX_DOCS 1024
+#define MAX_TOKENS 4096
+#define MAX_LINE 4096
 
-char *words[MAX_WORDS];
-int word_count = 0;
-int word_index[MAX_WORDS][MAX_DOCUMENTS_PER_WORD];
-int word_index_count[MAX_WORDS];
+typedef struct {
+    int id;
+    char *tokens[MAX_TOKENS];
+    int token_count;
+} Document;
 
-char* stopwords[] = {"a", "an", "the", "and", "or", "but", "is", "are", "was", "were", "in", "on", "at", "to", "of"};
+static Document docs[MAX_DOCS];
+static int doc_count = 0;
 
-int is_stopword(char* s){
-    int num_stopwords = sizeof(stopwords) / sizeof(stopwords[0]);
+static int compare_ints(const void *left, const void *right) {
+    int a = *(const int *)left;
+    int b = *(const int *)right;
+    return (a > b) - (a < b);
+}
 
-    for (int i = 0; i < num_stopwords; i++) {
-        if (strcmp(s, stopwords[i]) == 0) {
-            return 1; // It's a stopword
+static char *copy_token(const char *start, int len) {
+    char *token = malloc((size_t)len + 1);
+    if (!token) {
+        exit(1);
+    }
+
+    for (int i = 0; i < len; i++) {
+        token[i] = (char)tolower((unsigned char)start[i]);
+    }
+    token[len] = '\0';
+    return token;
+}
+
+static int tokenize(const char *text, char **tokens, int max_tokens) {
+    int count = 0;
+
+    while (*text && count < max_tokens) {
+        while (*text && !isalnum((unsigned char)*text)) {
+            text++;
+        }
+
+        const char *start = text;
+        while (*text && isalnum((unsigned char)*text)) {
+            text++;
+        }
+
+        if (text > start) {
+            tokens[count++] = copy_token(start, (int)(text - start));
         }
     }
-    return 0; // Not a stopword
+
+    return count;
 }
 
-void to_lowercase(char *s) {
-    for (size_t i = 0; s[i] != '\0'; i++) {
-        s[i] = (char)tolower((unsigned char)s[i]);
+static void add_document(const char *line) {
+    if (doc_count >= MAX_DOCS) {
+        puts("OK");
+        return;
     }
+
+    char *end = NULL;
+    int id = (int)strtol(line + 3, &end, 10);
+    while (*end && isspace((unsigned char)*end)) {
+        end++;
+    }
+
+    docs[doc_count].id = id;
+    docs[doc_count].token_count = tokenize(end, docs[doc_count].tokens, MAX_TOKENS);
+    doc_count++;
+
+    puts("OK");
 }
 
-void strip_line(char *s){
-    size_t n = strlen(s);
-    for (size_t i = 0; i < n; i++) {
-        unsigned char character = (unsigned char)s[i];
+static bool document_has_phrase(const Document *doc, char **query, int query_count) {
+    if (query_count == 0 || query_count > doc->token_count) {
+        return false;
+    }
 
-        if (!isalpha(character) && !isdigit(character)) {
-            s[i] = ' ';
+    for (int i = 0; i <= doc->token_count - query_count; i++) {
+        int j = 0;
+        while (j < query_count && strcmp(doc->tokens[i + j], query[j]) == 0) {
+            j++;
+        }
+
+        if (j == query_count) {
+            return true;
         }
     }
+
+    return false;
 }
 
+static void phrase_query(const char *line) {
+    const char *query_text = strchr(line, '"');
+    char query_buf[MAX_LINE];
 
-static char *copy_string(const char *source) {
-    size_t size = strlen(source) + 1;
-    char *copy = malloc(size);
-
-    if (copy != NULL) {
-        memcpy(copy, source, size);
+    if (query_text) {
+        query_text++;
+        const char *closing_quote = strchr(query_text, '"');
+        size_t len = closing_quote ? (size_t)(closing_quote - query_text) : strlen(query_text);
+        if (len >= sizeof(query_buf)) {
+            len = sizeof(query_buf) - 1;
+        }
+        memcpy(query_buf, query_text, len);
+        query_buf[len] = '\0';
+    } else {
+        query_text = line + 6;
+        while (*query_text && isspace((unsigned char)*query_text)) {
+            query_text++;
+        }
+        snprintf(query_buf, sizeof(query_buf), "%s", query_text);
     }
-    return copy;
+
+    char *query_tokens[MAX_TOKENS];
+    int query_count = tokenize(query_buf, query_tokens, MAX_TOKENS);
+    int matches[MAX_DOCS];
+    int match_count = 0;
+
+    for (int i = 0; i < doc_count; i++) {
+        if (document_has_phrase(&docs[i], query_tokens, query_count)) {
+            matches[match_count++] = docs[i].id;
+        }
+    }
+
+    qsort(matches, (size_t)match_count, sizeof(matches[0]), compare_ints);
+    for (int i = 0; i < match_count; i++) {
+        printf("%s%d", i == 0 ? "" : ",", matches[i]);
+    }
+    puts(match_count > 0 ? "" : "none");
+
+    for (int i = 0; i < query_count; i++) {
+        free(query_tokens[i]);
+    }
 }
 
-
-static int compare_word_indexes(const void *a, const void *b) {
-    int index_a = *(const int *)a;
-    int index_b = *(const int *)b;
-
-    return strcmp(words[index_a], words[index_b]);
-}
 int main(void) {
-    char line[4096];
+    char line[MAX_LINE];
+
     while (fgets(line, sizeof(line), stdin)) {
-        size_t n = strlen(line);
-        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
-            line[--n] = '\0';
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = '\0';
         }
-        strip_line(line);
 
-        if (strncmp(line, "DOC ", 4) == 0) {
-            char *cursor = line + 4;
-            char *white_space = strchr(cursor, ' ');
-
-            if (white_space != NULL) {
-                *white_space = 0;
-                int doc_id = atoi(cursor);
-                cursor = white_space + 1;
-                char *token = strtok(cursor, " ");
-
-                while (token != NULL) {
-                    to_lowercase(token);
-                    if (is_stopword(token)) {
-                        token = strtok(NULL, " ");
-                        continue;
-                    }
-                    int found = 0;
-
-                    for (int i = 0; i < word_count; i++) {
-                        if (strcmp(words[i], token) == 0) {
-                            if (word_index_count[i] < MAX_DOCUMENTS_PER_WORD) {
-                                word_index[i][word_index_count[i]++] = doc_id;
-                            }
-                            found = 1;
-                            break;
-                        }
-                    }
-
-                    if (!found && word_count < MAX_WORDS) {
-                        words[word_count] = copy_string(token);
-                        if (words[word_count] == NULL) {
-                            fprintf(stderr, "Could not allocate memory for word\n");
-                            break;
-                        }
-                        word_index[word_count][0] = doc_id;
-                        word_index_count[word_count] = 1;
-                        word_count++;
-                    }
-                    token = strtok(NULL, " ");
-                }
-            }
-            printf("OK\n");
-        } else if (strcmp(line, "INDEX") == 0) {
-            int order[MAX_WORDS];
-            for(int i = 0; i < word_count; i++) {
-                order[i] = i;
-            }
-            qsort(order, word_count, sizeof(order[0]), compare_word_indexes);
-            for (int i = 0; i < word_count; i++) {
-                int out_start = 1;
-                printf("%s: ", words[order[i]]);
-                for (int j = 0; j < word_index_count[order[i]]; j++) {
-                    if(!out_start) printf(",");
-                    if(out_start) out_start = 0;
-                    printf("%d", word_index[order[i]][j]);
-                }
-                printf("\n");
-            }
-        } else if (strncmp(line, "POSTING ", 8) == 0) {
-            char *query = line + 8;
-            int found = 0;
-
-            for (int i = 0; i < word_count; i++) {
-                if (strcmp(words[i], query) == 0) {
-                    found = 1;
-                    for (int j = 0; j < word_index_count[i]; j++) {
-                        if (j > 0) {
-                            printf(",");
-                        }
-                        printf("%d", word_index[i][j]);
-                    }
-                    break;
-                }
-            }
-            if(found) {printf("\n");}
-            if (!found) {
-                printf("EMPTY\n");
-            }
+        if (strncmp(line, "DOC", 3) == 0 && isspace((unsigned char)line[3])) {
+            add_document(line);
+        } else if (strncmp(line, "PHRASE", 6) == 0) {
+            phrase_query(line);
         }
     }
 
-    for (int i = 0; i < word_count; i++) {
-        free(words[i]);
-    }
     return 0;
 }
